@@ -125,8 +125,6 @@ public enum SparkConnectError: Error, Sendable, Equatable {
   case tableOrViewNotFound(Details)
   case unsupportedOperation(Details)
 
-  // Compatibility members to keep the original case spellings working
-  // for `throw`/`catch`/`#expect(throws:)` call sites.
   public static var CatalogNotFound: SparkConnectError { .catalogNotFound(Details()) }
   public static var ColumnNotFound: SparkConnectError { .columnNotFound(Details()) }
   public static var DataSourceNotFound: SparkConnectError { .dataSourceNotFound(Details()) }

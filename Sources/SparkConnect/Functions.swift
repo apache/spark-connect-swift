@@ -322,9 +322,6 @@ func fn(_ name: String, _ args: [Column], isDistinct: Bool = false) -> Column {
   return Column(expr)
 }
 
-/// Invokes a function with the given arguments followed by a map ``Column`` built from the given
-/// options like Spark SQL's `Column.fnWithOptions`. The map argument is omitted when there is no
-/// option. The keys are sorted to make the generated expression deterministic.
 func fn(_ name: String, options: [String: String], _ args: Column...) -> Column {
   var arguments = args
   if !options.isEmpty {

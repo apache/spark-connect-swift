@@ -17,8 +17,6 @@
 // under the License.
 //
 
-// MARK: - Vector functions
-
 /// Returns the cosine similarity between two float vectors.
 /// This requires Apache Spark 4.3.0 or later.
 /// - Parameters:

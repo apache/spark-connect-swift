@@ -25,7 +25,7 @@ import Foundation
 /// Utility functions like `org.apache.spark.sql.connect.common.ProtoUtils`.
 public enum ProtoUtils {
 
-  private static let SPARK_JOB_TAGS_SEP = ","  // SparkContext.SPARK_JOB_TAGS_SEP
+  private static let SPARK_JOB_TAGS_SEP = ","
 
   /// Validate if a tag for ExecutePlanRequest.tags is valid. Throw IllegalArgumentException if not.
   /// - Parameter tag: A tag string.

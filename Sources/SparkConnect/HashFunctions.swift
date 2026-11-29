@@ -17,8 +17,6 @@
 // under the License.
 //
 
-// MARK: - Hash functions
-
 /// Calculates the MD5 digest of a binary column and returns the value as a 32 character hex
 /// string.
 /// - Parameter col: A ``Column`` to compute on.

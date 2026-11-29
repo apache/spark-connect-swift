@@ -24,28 +24,7 @@ import Foundation
 import GRPCCore
 import GRPCProtobuf
 
-/// A converter from gRPC ``RPCError``s to ``SparkConnectError``s
-/// like `org.apache.spark.sql.connect.client.GrpcExceptionConverter`.
-///
-/// It parses the `google.rpc.ErrorInfo` from the gRPC status details to classify errors by
-/// the Spark error class and to enrich ``SparkConnectError/Details-swift.struct`` with
-/// the error class, SQLSTATE, and message parameters. When the status details are missing,
-/// it falls back to classifying by the error message. When the `ErrorInfo` provides an
-/// `errorId`, it additionally fetches the server-side error chain with the un-truncated
-/// messages and optional stack traces by the `FetchErrorDetails` RPC.
 enum GrpcErrorConverter {
-  /// Convert an ``RPCError`` into a ``SparkConnectError`` after enriching it with the
-  /// server-side error chain fetched by an additional `FetchErrorDetails` RPC
-  /// like `org.apache.spark.sql.connect.client.GrpcExceptionConverter.fetchEnrichedError`.
-  /// The RPC call is best-effort at-most-once without retries, and any failure silently
-  /// falls back to the un-enriched conversion in order not to mask the original error.
-  /// - Parameters:
-  ///   - error: An ``RPCError`` from the server.
-  ///   - client: A connected gRPC client to send the `FetchErrorDetails` request.
-  ///   - sessionID: A session ID string. The enrichment is skipped if nil.
-  ///   - userContext: A ``UserContext`` of the session.
-  ///   - clientType: A client type string.
-  /// - Returns: A ``SparkConnectError`` or nil if unclassifiable.
   static func convert(
     _ error: RPCError,
     fetchingDetailsWith client: GRPCClient<some ClientTransport>,
@@ -64,8 +43,6 @@ enum GrpcErrorConverter {
     return classify(details)
   }
 
-  /// Build ``SparkConnectError/Details-swift.struct`` from the `google.rpc.ErrorInfo` of
-  /// the gRPC status details, together with the server-side `errorId` if provided.
   private static func parse(_ error: RPCError) -> (SparkConnectError.Details, errorID: String?) {
     guard let status = try? error.unpackGoogleRPCStatus(),
       let info = status.details.compactMap({ $0.errorInfo }).first
@@ -80,8 +57,6 @@ enum GrpcErrorConverter {
     return (details, info.metadata["errorId"])
   }
 
-  /// Classify ``SparkConnectError/Details-swift.struct`` into a ``SparkConnectError``
-  /// by the Spark error class first and by the error message as a fallback.
   private static func classify(_ details: SparkConnectError.Details) -> SparkConnectError? {
     if let errorClass = details.errorClass, let converted = convert(errorClass, details) {
       return converted
@@ -89,7 +64,6 @@ enum GrpcErrorConverter {
     return convert(byMessage: details.message, details)
   }
 
-  /// Send a `FetchErrorDetails` request, returning nil on any failure.
   private static func fetchErrorDetails(
     _ errorID: String,
     with client: GRPCClient<some ClientTransport>,
@@ -106,10 +80,6 @@ enum GrpcErrorConverter {
     return try? await service.fetchErrorDetails(request)
   }
 
-  /// Merge a `FetchErrorDetailsResponse` into ``SparkConnectError/Details-swift.struct``.
-  /// The `errorClass` and `sqlState` from `ErrorInfo` take precedence to keep the
-  /// error classification stable, while the un-truncated message and the message
-  /// parameters of the root error replace the truncated ones.
   private static func enrich(
     _ details: SparkConnectError.Details, with response: FetchErrorDetailsResponse
   ) -> SparkConnectError.Details {
@@ -125,8 +95,6 @@ enum GrpcErrorConverter {
       serverErrors: serverErrors)
   }
 
-  /// Flatten the `causeIdx`-linked errors of a `FetchErrorDetailsResponse` into an array
-  /// starting from the root error, guarding against out-of-range indices and cycles.
   private static func flatten(
     _ response: FetchErrorDetailsResponse
   ) -> [SparkConnectError.ServerError] {
@@ -152,7 +120,6 @@ enum GrpcErrorConverter {
     return serverErrors
   }
 
-  /// Classify by the Spark error class from `ErrorInfo`.
   private static func convert(
     _ errorClass: String, _ details: SparkConnectError.Details
   ) -> SparkConnectError? {
@@ -184,8 +151,6 @@ enum GrpcErrorConverter {
     }
   }
 
-  /// Classify by the error message for legacy error classes and
-  /// servers that don't provide `ErrorInfo`.
   private static func convert(
     byMessage message: String, _ details: SparkConnectError.Details
   ) -> SparkConnectError? {
@@ -219,7 +184,6 @@ enum GrpcErrorConverter {
     }
   }
 
-  /// Decode the JSON-encoded `messageParameters` of `ErrorInfo` metadata.
   private static func messageParameters(from json: String?) -> [String: String] {
     guard let json, let data = json.data(using: .utf8) else { return [:] }
     return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]

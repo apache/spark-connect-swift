@@ -24,7 +24,6 @@ import Foundation
 #endif
 
 extension String {
-  /// Get a `Plan` instance from a string.
   var toSparkConnectPlan: Plan {
     var sql = Spark_Connect_SQL()
     sql.query = self
@@ -63,7 +62,6 @@ extension String {
     return plan
   }
 
-  /// Get a `UserContext` instance from a string.
   var toUserContext: UserContext {
     var context = UserContext()
     context.userID = self
@@ -71,7 +69,6 @@ extension String {
     return context
   }
 
-  /// Get a `KeyValue` instance by using a string as the key.
   var toKeyValue: KeyValue {
     var keyValue = KeyValue()
     keyValue.key = self
@@ -165,7 +162,6 @@ extension String {
 private typealias SwiftDecimal = Decimal
 
 extension ExpressionLiteral {
-  /// Create an `ExpressionLiteral` from a Swift value of a supported type.
   init(_ value: Sendable) throws {
     self.init()
     switch value {
@@ -194,15 +190,11 @@ extension ExpressionLiteral {
     case let value as Data:
       self.binary = value
     case let value as Date:
-      // `Date` is an absolute point in time, so it maps to Spark's `TIMESTAMP`
-      // (microseconds since the UNIX epoch), not `DATE`.
       self.timestamp = Int64(value.timeIntervalSince1970 * 1_000_000)
     case let value as LocalTime:
       self.time.nano = value.nanoOfDay
       self.time.precision = 6
     case let value as TimestampNanos:
-      // Like `Date`, `TimestampNanos` is an absolute point in time, so it maps to
-      // Spark's `TIMESTAMP_LTZ(9)`.
       self.timestampLtzNanos.epochMicros = value.epochMicros
       self.timestampLtzNanos.nanosWithinMicro = Int32(value.nanosWithinMicro)
       self.timestampLtzNanos.precision = 9
@@ -217,7 +209,6 @@ extension ExpressionLiteral {
     }
   }
 
-  /// A Swift value converted from this `ExpressionLiteral`, or nil for null and unsupported types.
   var toSwiftValue: Sendable? {
     switch self.literalType {
     case .boolean(let value): value
@@ -230,9 +221,7 @@ extension ExpressionLiteral {
     case .decimal(let value): SwiftDecimal(string: value.value)
     case .string(let value): value
     case .binary(let value): value
-    // Date in units of days since the UNIX epoch.
     case .date(let value): Date(timeIntervalSince1970: TimeInterval(value) * 86_400)
-    // Timestamp in units of microseconds since the UNIX epoch.
     case .timestamp(let value): Date(timeIntervalSince1970: TimeInterval(value) / 1_000_000)
     case .timestampNtz(let value): Date(timeIntervalSince1970: TimeInterval(value) / 1_000_000)
     case .time(let value): LocalTime(nanoOfDay: value.nano)
@@ -242,7 +231,6 @@ extension ExpressionLiteral {
 }
 
 extension [String: String] {
-  /// Get an array of `KeyValue` from `[String: String]`.
   var toSparkConnectKeyValue: [KeyValue] {
     var array = [KeyValue]()
     for keyValue in self {
@@ -256,13 +244,6 @@ extension [String: String] {
 }
 
 extension Array {
-  /// Get the first element, or throw ``SparkConnectError/invalidState(_:)`` if this is empty.
-  ///
-  /// The Spark Connect server is expected to return at least one result for the commands whose
-  /// results are consumed by this method. An empty result is a protocol violation, so this throws
-  /// instead of trapping.
-  /// - Parameter function: The caller's name which is used in the error message.
-  /// - Returns: The first element.
   func firstOrThrow(_ function: String = #function) throws -> Element {
     guard let first = self.first else {
       throw SparkConnectError.invalidState(
@@ -274,20 +255,12 @@ extension Array {
 }
 
 extension [ExecutePlanResponse] {
-  /// Get the `result` of the first response whose `responseType` is the case of `result`, or throw
-  /// ``SparkConnectError/invalidState(_:)`` if there is none.
-  ///
   /// The Spark Connect server can send other responses like `ExecutionProgress` before the result
   /// of a long-running command, so the result is not always the first response.
-  /// - Parameters:
-  ///   - result: The key path of a `responseType` case like `\.streamingQueryCommandResult`.
-  ///   - function: The caller's name which is used in the error message.
-  /// - Returns: The result of the first response of the `result` case.
   func firstOrThrow<Value>(
     _ result: WritableKeyPath<ExecutePlanResponse, Value>, _ function: String = #function
   ) throws -> Value {
     for response in self {
-      // Setting `result` of an empty response selects the `responseType` case of `result`.
       var expected = ExecutePlanResponse()
       expected[keyPath: result] = response[keyPath: result]
       if expected.responseType == response.responseType {
@@ -301,7 +274,6 @@ extension [ExecutePlanResponse] {
 }
 
 extension Data {
-  /// Get an `Int32` value from unsafe 4 bytes.
   var int32: Int32 { withUnsafeBytes({ $0.load(as: Int32.self) }) }
 }
 

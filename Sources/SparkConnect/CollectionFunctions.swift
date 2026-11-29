@@ -17,8 +17,6 @@
 // under the License.
 //
 
-// MARK: - Collection functions
-
 /// Creates a new array column. The input columns must all have the same data type.
 /// - Parameter cols: ``Column``s to be combined into an array.
 /// - Returns: A ``Column``.

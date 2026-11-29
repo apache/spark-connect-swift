@@ -25,21 +25,12 @@ import Foundation
 /// Utility functions like `org.apache.spark.util.SparkFileUtils`.
 public enum SparkFileUtils {
 
-  /// Return a well-formed URL for the file described by a user input string.
-  ///
-  /// If the supplied path does not contain a scheme, or is a relative path, it will be
-  /// converted into an absolute path with a file:// scheme.
-  ///
-  /// - Parameter path: A path string.
-  /// - Returns: An URL
   static func resolveURL(_ path: String) -> URL? {
     if let url = URL(string: path) {
       if url.scheme != nil {
         return url.absoluteURL
       }
 
-      // make sure to handle if the path has a fragment (applies to yarn
-      // distributed cache)
       if let fragment = url.fragment {
         var components = URLComponents()
         components.scheme = "file"
@@ -63,9 +54,6 @@ public enum SparkFileUtils {
     return path
   }
 
-  /// Lists files recursively.
-  /// - Parameter directory: <#directory description#>
-  /// - Returns: <#description#>
   static func recursiveList(directory: URL) -> [URL] {
     let fileManager = FileManager.default
     var results: [URL] = []
@@ -77,9 +65,6 @@ public enum SparkFileUtils {
     return results
   }
 
-  /// Create a directory given the abstract pathname
-  /// - Parameter url: An URL location.
-  /// - Returns: Return true if the directory is successfully created; otherwise, return false.
   @discardableResult
   static func createDirectory(at url: URL) -> Bool {
     let fileManager = FileManager.default
@@ -93,11 +78,6 @@ public enum SparkFileUtils {
     }
   }
 
-  /// Create a temporary directory inside the given parent directory.
-  /// - Parameters:
-  ///   - root: A parent directory.
-  ///   - namePrefix: A prefix for a new directory name.
-  /// - Returns: An URL for the created directory
   static func createDirectory(root: String, namePrefix: String = "spark") -> URL {
     let tempDir = URL(fileURLWithPath: root).appendingPathComponent(
       "\(namePrefix)-\(UUID().uuidString)")
@@ -105,17 +85,12 @@ public enum SparkFileUtils {
     return tempDir
   }
 
-  /// Create a new temporary directory prefixed with `spark` inside `FileManager.default.temporaryDirectory`.
-  /// - Returns: An URL for the created directory
   static func createTempDir() -> URL {
     let dir = createDirectory(root: FileManager.default.temporaryDirectory.path, namePrefix: "spark")
 
     return dir
   }
 
-  /// Delete a file or directory and its contents recursively.
-  /// Throws an exception if deletion is unsuccessful.
-  /// - Parameter url: An URL location.
   static func deleteRecursively(_ url: URL) throws {
     let fileManager = FileManager.default
     if fileManager.fileExists(atPath: url.path) {

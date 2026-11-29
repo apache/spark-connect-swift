@@ -82,7 +82,6 @@ public struct TimestampNanos: Sendable, Equatable, Hashable, CustomStringConvert
     return remainder < 0 ? (quotient - 1, remainder + y) : (quotient, remainder)
   }
 
-  /// Converts days since `1970-01-01` to a proleptic Gregorian date.
   /// See https://howardhinnant.github.io/date_algorithms.html#civil_from_days
   private static func civilDate(daysSinceEpoch: Int64) -> (Int, Int, Int) {
     let z = daysSinceEpoch + 719_468

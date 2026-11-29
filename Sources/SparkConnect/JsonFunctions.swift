@@ -17,8 +17,6 @@
 // under the License.
 //
 
-// MARK: - JSON functions
-
 /// Parses a column containing a JSON string into a struct, an array, or a map with the given
 /// schema. Returns `NULL`, in the case of an unparseable string.
 /// - Parameters:

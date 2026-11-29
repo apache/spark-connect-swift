@@ -17,8 +17,6 @@
 // under the License.
 //
 
-// MARK: - UDF functions
-
 /// Calls a SQL function.
 /// - Parameters:
 ///   - funcName: A function name that follows the SQL identifier syntax

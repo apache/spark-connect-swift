@@ -17,13 +17,6 @@
 // under the License.
 //
 
-// MARK: - HLL sketch functions
-//
-// These functions operate on the updatable binary representation of a Datasketches `HllSketch`,
-// a probabilistic data structure that estimates the number of distinct values in a data set.
-// The estimates are approximate. Sketches are produced by the ``hll_sketch_agg(_:)`` and
-// ``hll_union_agg(_:)`` aggregate functions in `AggregateFunctions.swift`.
-
 /// Returns the estimated number of unique values given the binary representation of a
 /// Datasketches `HllSketch`.
 /// - Parameter col: A ``Column`` that evaluates to the binary representation of an `HllSketch`.

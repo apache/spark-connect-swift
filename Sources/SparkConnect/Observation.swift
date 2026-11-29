@@ -63,7 +63,6 @@ public actor Observation {
     }
   }
 
-  /// Update the observed metric values delivered by an `ExecutePlanResponse`.
   func setValues(_ values: [String: Sendable]) {
     self.values = values
   }

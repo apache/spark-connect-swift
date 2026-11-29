@@ -374,7 +374,6 @@ public struct Row: Sendable, Equatable {
       return ts
     }
     if let date = raw as? Date {
-      // `Date` is not precise enough for nanoseconds, so round to the nearest microsecond.
       guard let epochMicros = Int64(exactly: (date.timeIntervalSince1970 * 1_000_000).rounded()) else {
         throw SparkConnectError.InvalidType
       }

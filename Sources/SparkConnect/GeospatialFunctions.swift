@@ -17,8 +17,6 @@
 // under the License.
 //
 
-// MARK: - Geospatial ST functions
-
 /// Returns the input `GEOGRAPHY` or `GEOMETRY` value in WKB (Well-Known Binary) format.
 /// This requires Apache Spark 4.1.0 or later.
 /// - Parameter geo: A ``Column`` that evaluates to a `GEOGRAPHY` or a `GEOMETRY`.

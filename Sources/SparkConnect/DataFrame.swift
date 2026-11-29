@@ -27,7 +27,6 @@ import GRPCNIOTransportHTTP2
 import GRPCProtobuf
 import Synchronization
 
-/// A monotonically increasing counter used to give every root relation a unique plan ID.
 private let planIDGenerator = Atomic<Int64>(0)
 
 /// A distributed collection of data organized into named columns.
@@ -205,26 +204,15 @@ private let planIDGenerator = Atomic<Int64>(0)
 public actor DataFrame: Sendable {
   var spark: SparkSession
   var plan: Plan
-  /// The plan ID of the root relation, which binds the ``Column``s from ``col(_:)`` to this
-  /// `DataFrame`.
   let planID: Int64
   var _schema: StructType? = nil
 
-  /// Create a new `DataFrame`instance with the given Spark session and plan.
-  /// - Parameters:
-  ///   - spark: A ``SparkSession`` instance to use.
-  ///   - plan: A plan to execute.
   init(spark: SparkSession, plan: Plan) {
     self.spark = spark
     self.plan = DataFrame.withPlanID(plan)
     self.planID = self.plan.root.common.planID
   }
 
-  /// Create a new `DataFrame` instance with the given SparkSession and a SQL statement.
-  /// - Parameters:
-  ///   - spark: A `SparkSession` instance to use.
-  ///   - sqlText: A SQL statement.
-  ///   - posArgs: An array of strings.
   init(spark: SparkSession, sqlText: String, _ posArgs: [Sendable]? = nil) async throws {
     if let posArgs {
       self.init(spark: spark, plan: try sqlText.toSparkConnectPlan(posArgs))
@@ -237,9 +225,6 @@ public actor DataFrame: Sendable {
     self.init(spark: spark, plan: try sqlText.toSparkConnectPlan(args))
   }
 
-  /// Assigns a new plan ID to the root relation of the given plan unless it already has one.
-  /// - Parameter plan: A plan.
-  /// - Returns: A plan whose root relation has a plan ID.
   private static func withPlanID(_ plan: Plan) -> Plan {
     guard case .root(var relation) = plan.opType, !relation.common.hasPlanID else {
       return plan
@@ -251,8 +236,6 @@ public actor DataFrame: Sendable {
   }
 
   deinit {
-    // `deinit` cannot be `async`, so send `RemoveCachedRemoteRelationCommand` best-effort
-    // in a detached task like Scala and Python Spark Connect clients.
     if case .cachedRemoteRelation(let cachedRemoteRelation) = plan.root.relType {
       let client = spark.client
       Task {
@@ -265,8 +248,6 @@ public actor DataFrame: Sendable {
     return self.plan
   }
 
-  /// Set the schema. This is used to store the analized schema response from `Spark Connect` server.
-  /// - Parameter schema: A ``DataType`` which is expected to be a struct.
   func setSchema(_ schema: DataType) throws {
     guard case .struct(let structType) = schema else {
       throw SparkConnectError.InvalidType
@@ -284,10 +265,11 @@ public actor DataFrame: Sendable {
   /// A method to access the underlying Spark's `RDD`.
   /// In `Spark Connect`, this feature is not allowed by design.
   public func rdd() throws {
-    // SQLSTATE: 0A000
-    // [UNSUPPORTED_CONNECT_FEATURE.RDD]
-    // Feature is not supported in Spark Connect: Resilient Distributed Datasets (RDDs).
-    throw SparkConnectError.UnsupportedOperation
+    throw SparkConnectError.unsupportedOperation(
+      SparkConnectError.Details(
+        message:
+          "Feature is not supported in Spark Connect: Resilient Distributed Datasets (RDDs).",
+        errorClass: "UNSUPPORTED_CONNECT_FEATURE.RDD", sqlState: "0A000"))
   }
 
   /// Return an array of column name strings

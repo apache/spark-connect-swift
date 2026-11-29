@@ -36,34 +36,15 @@ public actor SparkSession {
 
   let client: SparkConnectClient
 
-  /// The connection string used to create this session.
   let connection: String
 
   /// Runtime configuration interface for Spark.
   public let conf: RuntimeConf
 
-  let regexSessionID = /;session_id=([^;]*)/
-
-  /// Create a session that uses the specified connection string and userID.
-  /// - Parameters:
-  ///   - connection: a string in a patter, `sc://{host}:{port}`
-  ///   - sessionID: an optional session ID string. If given, this takes precedence over the
-  ///   `session_id` parameter in `connection`.
   init(_ connection: String, _ sessionID: String? = nil) throws {
     self.connection = connection
     self.client = try SparkConnectClient(remote: connection)
-    // Since `Session ID` belongs to `SparkSession`, we handle this here.
-    if let sessionID {
-      self.sessionID = sessionID
-    } else if let match = connection.firstMatch(of: regexSessionID) {
-      // Reject the whole value instead of silently truncating it, e.g., `abc_def` to `abc`.
-      guard let uuid = UUID(uuidString: String(match.1)) else {
-        throw SparkConnectError.InvalidSessionID
-      }
-      self.sessionID = uuid.uuidString.lowercased()
-    } else {
-      self.sessionID = UUID().uuidString.lowercased()
-    }
+    self.sessionID = sessionID ?? client.connectionSessionID ?? UUID().uuidString.lowercased()
     self.conf = RuntimeConf(self.client)
   }
 
@@ -99,11 +80,8 @@ public actor SparkSession {
     self.version = version
   }
 
-  /// A unique session ID for this session from client.
   nonisolated let sessionID: String
 
-  /// Get the current session ID
-  /// - Returns: the current session ID
   func getSessionID() -> String {
     sessionID
   }
@@ -111,10 +89,10 @@ public actor SparkSession {
   /// A variable for ``SparkContext``. This is designed to throw exceptions by Apache Spark.
   public var sparkContext: SparkContext {
     get throws {
-      // SQLSTATE: 0A000
-      // [UNSUPPORTED_CONNECT_FEATURE.SESSION_SPARK_CONTEXT]
-      // Feature is not supported in Spark Connect: Access to the SparkContext.
-      throw SparkConnectError.UnsupportedOperation
+      throw SparkConnectError.unsupportedOperation(
+        SparkConnectError.Details(
+          message: "Feature is not supported in Spark Connect: Access to the SparkContext.",
+          errorClass: "UNSUPPORTED_CONNECT_FEATURE.SESSION_SPARK_CONTEXT", sqlState: "0A000"))
     }
   }
 
@@ -139,10 +117,6 @@ public actor SparkSession {
       return await DataFrame(spark: self, plan: client.getLocalRelation())
     }
   }
-
-  /// The maximum size of a serialized `LocalRelation` which is the default value of
-  /// `spark.connect.grpc.maxInboundMessageSize` (128MiB).
-  static let maxLocalRelationSize = 128 * 1024 * 1024
 
   /// Creates a ``DataFrame`` from the given local data with the specified schema.
   ///
@@ -244,7 +218,6 @@ public actor SparkSession {
   private func createDataFrame(batch: RecordBatch, rowCount: Int, schema: String) async throws
     -> DataFrame
   {
-    // Like PySpark, keep the number of rows even if there are no columns.
     let batch =
       batch.columnCount == 0
       ? RecordBatch(batch.schema, columns: [], length: UInt(rowCount)) : batch
@@ -274,7 +247,7 @@ public actor SparkSession {
       let hash = try await client.cacheLocalRelation(ipcStream, schema)
       return await DataFrame(spark: self, plan: client.getCachedLocalRelation(hash))
     }
-    guard ipcStream.count <= Self.maxLocalRelationSize else {
+    guard ipcStream.count <= SparkConnectClient.DEFAULT_GRPC_MAX_MESSAGE_SIZE else {
       throw SparkConnectError.LocalRelationTooLarge
     }
     return await DataFrame(spark: self, plan: client.getLocalRelation(ipcStream, schema))
@@ -602,9 +575,6 @@ public actor SparkSession {
     return try await client.interruptOperation(operationId)
   }
 
-  /// Get the status of operations in this session.
-  /// - Parameter operationIds: The IDs of operations to get status for. Empty array returns all.
-  /// - Returns: Status information about the requested operations.
   func getOperationStatuses(_ operationIds: [String] = []) async throws
     -> [Spark_Connect_GetStatusResponse.OperationStatus]
   {
@@ -718,16 +688,6 @@ public actor SparkSession {
       return config(key, String(value))
     }
 
-    /// Removes all configuration options from the builder.
-    ///
-    /// This method clears all previously set configurations, allowing you to start fresh.
-    ///
-    /// ```swift
-    /// // Clear all configurations
-    /// SparkSession.builder.clear()
-    /// ```
-    ///
-    /// - Returns: The builder instance for method chaining
     @discardableResult
     func clear() -> Builder {
       sparkConf.removeAll()
@@ -775,25 +735,10 @@ public actor SparkSession {
       return config("spark.app.name", name)
     }
 
-    /// Enables Apache Hive metastore support.
-    ///
-    /// When Hive support is enabled, Spark can read and write data from Hive tables
-    /// and use the Hive metastore for table metadata.
-    ///
-    /// ```swift
-    /// let spark = try await SparkSession.builder
-    ///     .enableHiveSupport()
-    ///     .getOrCreate()
-    /// ```
-    ///
-    /// - Returns: The builder instance for method chaining
     func enableHiveSupport() -> Builder {
       return config("spark.sql.catalogImplementation", "hive")
     }
 
-    /// The configurations to set on the server-side session. Like PySpark, `spark.remote` and
-    /// `spark.master` are excluded because they take no effect after the session creation.
-    /// In addition, `spark.remote` may contain a secret like `token`.
     var sessionConf: [String: String] {
       sparkConf.filter { $0.key != "spark.remote" && $0.key != "spark.master" }
     }

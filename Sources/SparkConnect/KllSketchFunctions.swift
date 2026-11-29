@@ -17,14 +17,6 @@
 // under the License.
 //
 
-// MARK: - KLL sketch functions
-//
-// These functions operate on the compact binary representation of a Datasketches KLL sketch, a
-// probabilistic data structure that estimates quantiles and ranks of a data set. The estimates
-// are approximate. There is one sketch per element type: `KllLongsSketch` (`_bigint`),
-// `KllDoublesSketch` (`_double`) and `KllFloatsSketch` (`_float`). Sketches are produced by the
-// `kll_sketch_agg_*` and `kll_merge_agg_*` aggregate functions in `AggregateFunctions.swift`.
-
 /// Returns the number of items collected in a Datasketches `KllLongsSketch`.
 /// This requires Apache Spark 4.1.0 or later.
 /// - Parameter col: A ``Column`` that evaluates to the binary representation of a

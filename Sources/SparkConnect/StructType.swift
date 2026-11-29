@@ -37,15 +37,11 @@ public struct StructField: Sendable, Equatable {
     "\(quoteIfNeeded(name)) \(dataType.sql)\(nullable ? "" : " NOT NULL")"
   }
 
-  /// A string usable inside a struct type string like Spark SQL's `StructField.sql`,
-  /// e.g. `` `eventId`: INT NOT NULL ``.
   var sql: String {
     "\(quoteIfNeeded(name)): \(dataType.sql)\(nullable ? "" : " NOT NULL")"
   }
 }
 
-/// Quote the given name with backticks like Spark SQL's `QuotingUtils.quoteIfNeeded`
-/// unless it is a valid identifier matching `[a-zA-Z_][a-zA-Z0-9_]*`.
 private func quoteIfNeeded(_ name: String) -> String {
   let isValidIdentifier =
     !name.isEmpty
@@ -68,7 +64,6 @@ public struct StructType: Sendable, Equatable {
     self.fields = fields
   }
 
-  /// Create a ``StructType`` from an Apache Arrow ``ArrowSchema``.
   init(_ arrowSchema: ArrowSchema) throws {
     var fields = [StructField]()
     for field in arrowSchema.fields {
@@ -100,8 +95,6 @@ public struct StructType: Sendable, Equatable {
     fields.map { $0.toDDL }.joined(separator: ",")
   }
 
-  /// A type string usable in DDL like Spark SQL's `StructType.sql`,
-  /// e.g. `STRUCT<id: BIGINT NOT NULL, name: STRING>`.
   var sql: String {
     "STRUCT<\(fields.map { $0.sql }.joined(separator: ", "))>"
   }
@@ -117,7 +110,6 @@ extension StructType: RandomAccessCollection {
 }
 
 extension StructType {
-  /// Convert to the `Spark Connect` protobuf representation.
   var toProtoStructType: ProtoStructType {
     var proto = ProtoStructType()
     proto.fields = fields.map { field in
@@ -133,7 +125,6 @@ extension StructType {
     return proto
   }
 
-  /// Create a public ``StructType`` from the `Spark Connect` protobuf representation.
   init(_ proto: ProtoStructType) throws {
     self.fields = try proto.fields.map {
       StructField(

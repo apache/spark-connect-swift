@@ -25,7 +25,6 @@ import Foundation
 /// A pure Swift implementation of the SHA-256 hash function (FIPS 180-4).
 public struct SHA256 {
 
-  /// The first 32 bits of the fractional parts of the cube roots of the first 64 prime numbers.
   private static let k: [UInt32] = [
     0x428a_2f98, 0x7137_4491, 0xb5c0_fbcf, 0xe9b5_dba5, 0x3956_c25b, 0x59f1_11f1, 0x923f_82a4,
     0xab1c_5ed5, 0xd807_aa98, 0x1283_5b01, 0x2431_85be, 0x550c_7dc3, 0x72be_5d74, 0x80de_b1fe,

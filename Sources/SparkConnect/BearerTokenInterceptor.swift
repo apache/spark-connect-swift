@@ -42,7 +42,6 @@ struct BearerTokenInterceptor: ClientInterceptor {
     var request = request
     request.metadata.addString("Bearer \(self.token)", forKey: "Authorization")
 
-    // Forward the request to the next interceptor.
     return try await next(request, context)
   }
 }

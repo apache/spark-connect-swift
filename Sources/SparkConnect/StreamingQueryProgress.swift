@@ -22,7 +22,6 @@ import FoundationEssentials
 import Foundation
 #endif
 
-/// A JSON value used to preserve arbitrary JSON fragments (e.g. source offsets) as strings.
 private enum JSONValue: Decodable, Sendable {
   case null
   case bool(Bool)
@@ -51,7 +50,6 @@ private enum JSONValue: Decodable, Sendable {
     }
   }
 
-  /// A compact JSON text of this value with alphabetically sorted object keys.
   var compactString: String {
     switch self {
     case .null: return "null"
@@ -67,8 +65,6 @@ private enum JSONValue: Decodable, Sendable {
     }
   }
 
-  /// A string form following the Spark clients' offset handling; a JSON string is returned as-is
-  /// and any other JSON value is converted to its compact JSON text.
   var offsetString: String {
     if case .string(let value) = self {
       return value
@@ -98,7 +94,6 @@ private enum JSONValue: Decodable, Sendable {
   }
 }
 
-/// Decodes a `Double` that servers may emit as a quoted string like `"NaN"` or omit entirely.
 private func decodeLenientDouble<Key: CodingKey>(
   _ container: KeyedDecodingContainer<Key>, _ key: Key
 ) -> Double {

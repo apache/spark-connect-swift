@@ -26,26 +26,15 @@ import FlatBuffers
 import GRPCProtobuf
 import Synchronization
 
-/// Extension providing action operations on ``DataFrame``.
-///
-/// Actions are operations that trigger computation and return results.
-/// They include row retrieval, metadata queries, persistence,
-/// view creation, checkpointing, and I/O operations.
 extension DataFrame {
 
-  // MARK: - Execute and Collect
-
-  /// Execute the plan, fill `schema`, and return the `RecordBatch`es of this execution.
-  /// Batches are local to each call since concurrent actions can interleave on this actor.
   private func execute() async throws -> [RecordBatch] {
     let batches = Mutex([RecordBatch]())
-    // The chunks of the Arrow batch being received. The server splits a large batch into chunks.
     let chunks = Mutex([Data]())
 
     try await spark.client.executePlanWithReattach(spark.client.getExecutePlanRequest(plan)) {
       m in
       if m.hasSchema {
-        // The original schema should arrive before ArrowBatches
         try await self.setSchema(DataType(m.schema))
       }
       if !m.arrowBatch.data.isEmpty && m.arrowBatch.rowCount > 0,
@@ -54,7 +43,6 @@ extension DataFrame {
             throw SparkConnectError.InvalidArrowData
           }
           chunks.append(m.arrowBatch.data)
-          // `numChunksInBatch` is missing when the batch is not chunked.
           guard m.arrowBatch.numChunksInBatch == 0 || chunks.count == m.arrowBatch.numChunksInBatch
           else {
             return nil
@@ -69,7 +57,6 @@ extension DataFrame {
       {
         let IPC_CONTINUATION_TOKEN = Int32(-1)
         let totalSize = Int64(ipcStreamBytes.count)
-        // Schema
         guard totalSize >= 8,
           ipcStreamBytes[0..<4].int32 == IPC_CONTINUATION_TOKEN
         else {
@@ -81,7 +68,6 @@ extension DataFrame {
         }
         let schema = Data(ipcStreamBytes[8..<(8 + schemaSize)])
 
-        // Arrow IPC Data
         guard ipcStreamBytes[(8 + schemaSize)..<(8 + schemaSize + 4)].int32
           == IPC_CONTINUATION_TOKEN
         else {
@@ -101,7 +87,6 @@ extension DataFrame {
         let dataBodySize = totalSize - pos - 8
         let dataBody = Data(ipcStreamBytes[pos..<(pos + dataBodySize)])
 
-        // Spark 4.1+ compresses buffers if `spark.sql.execution.arrow.compression.codec` is set.
         let message = org_apache_arrow_flatbuf_Message.getRootAsMessage(
           bb: ByteBuffer(data: dataHeader))
         if message.headerType == .recordbatch,
@@ -115,7 +100,6 @@ extension DataFrame {
                 + "Set `spark.sql.execution.arrow.compression.codec` to `none`."))
         }
 
-        // Read ArrowBatches
         try batches.withLock { batches in
           let reader = ArrowReader()
           let arrowResult = ArrowReader.makeArrowReaderResult()
@@ -133,7 +117,6 @@ extension DataFrame {
         }
       }
     }
-    // A batch whose chunks are not all received must not be dropped silently.
     guard chunks.withLock({ $0.isEmpty }) else {
       throw SparkConnectError.InvalidArrowData
     }
@@ -185,7 +168,6 @@ extension DataFrame {
     case .primitiveInfo(.date32):
       return array.asAny(i) as? Date
     case .timeInfo(.time64):
-      // Spark serializes `TIME` columns as Arrow `time64` values since midnight.
       guard let time64Type = column.data.type as? ArrowTypeTime64,
         let time = array.asAny(i) as? Int64
       else {
@@ -215,8 +197,6 @@ extension DataFrame {
       case .microseconds:
         return Date(timeIntervalSince1970: TimeInterval(timestamp) / 1_000_000)
       case .nanoseconds:
-        // Spark serializes `TIMESTAMP_NTZ(p)` and `TIMESTAMP_LTZ(p)` columns as Arrow
-        // nanosecond timestamps, which `Date` cannot hold without losing digits.
         return TimestampNanos(epochNanos: timestamp)
       }
     case ArrowType.ArrowBinary:
@@ -270,8 +250,6 @@ extension DataFrame {
     return result
   }
 
-  // MARK: - Count
-
   /// Return the total number of rows.
   /// - Returns: a `Int64` value.
   @discardableResult
@@ -285,9 +263,6 @@ extension DataFrame {
     return count
   }
 
-  /// Execute the plan, drain all results, and return the number of rows received by the client.
-  /// Use this to run a relation for its side effects, e.g., catalog operations.
-  /// - Returns: a `Int64` value.
   @discardableResult
   func executeAndCount() async throws -> Int64 {
     let counter = Atomic(Int64(0))
@@ -301,8 +276,6 @@ extension DataFrame {
     }
     return counter.load(ordering: .relaxed)
   }
-
-  // MARK: - Show
 
   /// Displays the top 20 rows of ``DataFrame`` in a tabular form.
   public func show() async throws {
@@ -344,8 +317,6 @@ extension DataFrame {
     let plan = SparkConnectClient.getShowString(self.plan.root, numRows, truncate, vertical)
     return DataFrame(spark: self.spark, plan: plan)
   }
-
-  // MARK: - Row Retrieval
 
   /// Returns the first n rows.
   ///
@@ -400,8 +371,6 @@ extension DataFrame {
     return try await lastN.collect()
   }
 
-  // MARK: - Metadata Queries
-
   /// Returns true if the `collect` and `take` methods can be run locally
   /// (without any Spark executors).
   /// - Returns: True if the plan is local.
@@ -430,8 +399,6 @@ extension DataFrame {
   public func isEmpty() async throws -> Bool {
     return try await select().limit(1).executeAndCount() == 0
   }
-
-  // MARK: - Persistence
 
   /// Persists this DataFrame with the default storage level (MEMORY_AND_DISK).
   ///
@@ -508,8 +475,6 @@ extension DataFrame {
     return try await self.spark.sameSemantics(self.plan, other.getPlan() as! Plan)
   }
 
-  // MARK: - Explain and Schema Debug
-
   /// Prints the physical plan to the console for debugging purposes.
   public func explain() async throws {
     try await explain("simple")
@@ -566,8 +531,6 @@ extension DataFrame {
     }
   }
 
-  // MARK: - View Creation
-
   /// Creates a local temporary view using the given name. The lifetime of this temporary view is
   /// tied to the `SparkSession` that was used to create this ``DataFrame``.
   /// - Parameter viewName: A view name.
@@ -600,8 +563,6 @@ extension DataFrame {
     try await spark.client.createTempView(
       self.plan.root, viewName, replace: replace, isGlobal: global)
   }
-
-  // MARK: - Checkpointing
 
   /// Eagerly checkpoint a ``DataFrame`` and return the new ``DataFrame``.
   /// Checkpointing can be used to truncate the logical plan of this ``DataFrame``,
@@ -638,8 +599,6 @@ extension DataFrame {
   ) async throws -> DataFrame {
     try await checkpoint(eager, false, storageLevel)
   }
-
-  // MARK: - I/O
 
   /// Returns a ``DataFrameWriter`` that can be used to write non-streaming data.
   public var write: DataFrameWriter {

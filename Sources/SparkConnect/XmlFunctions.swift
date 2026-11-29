@@ -17,8 +17,6 @@
 // under the License.
 //
 
-// MARK: - XML functions
-
 /// Parses a column containing an XML string into a struct with the given schema.
 /// Returns `NULL`, in the case of an unparseable string.
 /// This requires Apache Spark 4.0.0 or later.
