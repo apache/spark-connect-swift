@@ -118,6 +118,10 @@ public actor SparkSession {
     }
   }
 
+  /// The maximum size of a serialized `LocalRelation` which is the default value of
+  /// `spark.connect.grpc.maxInboundMessageSize` (128MiB).
+  static let maxLocalRelationSize = 128 * 1024 * 1024
+
   /// Creates a ``DataFrame`` from the given local data with the specified schema.
   ///
   /// ```swift
@@ -247,7 +251,7 @@ public actor SparkSession {
       let hash = try await client.cacheLocalRelation(ipcStream, schema)
       return await DataFrame(spark: self, plan: client.getCachedLocalRelation(hash))
     }
-    guard ipcStream.count <= SparkConnectClient.DEFAULT_GRPC_MAX_MESSAGE_SIZE else {
+    guard ipcStream.count <= Self.maxLocalRelationSize else {
       throw SparkConnectError.LocalRelationTooLarge
     }
     return await DataFrame(spark: self, plan: client.getLocalRelation(ipcStream, schema))
@@ -739,6 +743,9 @@ public actor SparkSession {
       return config("spark.sql.catalogImplementation", "hive")
     }
 
+    /// The configurations to set on the server-side session. Like PySpark, `spark.remote` and
+    /// `spark.master` are excluded because they take no effect after the session creation.
+    /// In addition, `spark.remote` may contain a secret like `token`.
     var sessionConf: [String: String] {
       sparkConf.filter { $0.key != "spark.remote" && $0.key != "spark.master" }
     }

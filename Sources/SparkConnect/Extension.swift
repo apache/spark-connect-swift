@@ -261,6 +261,7 @@ extension [ExecutePlanResponse] {
     _ result: WritableKeyPath<ExecutePlanResponse, Value>, _ function: String = #function
   ) throws -> Value {
     for response in self {
+      // Setting `result` of an empty response selects the `responseType` case of `result`.
       var expected = ExecutePlanResponse()
       expected[keyPath: result] = response[keyPath: result]
       if expected.responseType == response.responseType {

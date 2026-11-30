@@ -50,7 +50,12 @@ public actor SparkConnectClient {
   let keepalive: HTTP2ClientTransport.Config.Keepalive?
   var intercepters: [ClientInterceptor] = []
   let userContext: UserContext
+  /// The `session_id` parameter of the connection string, if any.
   let connectionSessionID: String?
+  /// The server-side session ID observed by ``connect(_:)``. It is sent back as
+  /// `client_observed_server_side_session_id` in requests in order to make the server reject them
+  /// with `INVALID_HANDLE.SESSION_CHANGED` when the server-side session changed, e.g., after the
+  /// server restarted, instead of silently running them in a new session.
   var serverSideSessionID: String? = nil
   var sessionID: String? = nil
   var tags = Set<String>()
@@ -120,6 +125,8 @@ public actor SparkConnectClient {
           self.useTLS = true
         }
       default:
+        // Print warning and ignore. Note that the parameter value is not printed
+        // in order to prevent accidental credential exposure.
         print("Unknown parameter: \(kv[0])")
       }
     }
@@ -127,6 +134,7 @@ public actor SparkConnectClient {
     self.token = token ?? ProcessInfo.processInfo.environment["SPARK_CONNECT_AUTHENTICATE_TOKEN"]
     if let token = self.token {
       self.intercepters.append(BearerTokenInterceptor(token: token))
+      // Like the Python client, never send a token over plaintext except to `localhost`.
       if self.host != "localhost" {
         self.useTLS = true
       }

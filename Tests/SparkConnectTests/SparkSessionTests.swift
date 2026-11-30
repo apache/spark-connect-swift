@@ -33,9 +33,12 @@ struct SparkSessionTests {
   func sparkContext() async throws {
     await SparkSession.builder.clear()
     let spark = try await SparkSession.builder.getOrCreate()
-    await #expect(throws: SparkConnectError.UnsupportedOperation) {
+    let error = try await #require(throws: SparkConnectError.self) {
       try await spark.sparkContext
     }
+    #expect(error == .UnsupportedOperation)
+    #expect(error.errorClass == "UNSUPPORTED_CONNECT_FEATURE.SESSION_SPARK_CONTEXT")
+    #expect(error.sqlState == "0A000")
     await spark.stop()
   }
 
@@ -119,6 +122,8 @@ struct SparkSessionTests {
     let uuid = UUID().uuidString
     let session = try SparkSession("sc://localhost/;session_id=\(uuid);use_ssl=false")
     #expect(session.sessionID == uuid.lowercased())
+    let upperCaseKeySession = try SparkSession("sc://localhost/;SESSION_ID=\(uuid)")
+    #expect(upperCaseKeySession.sessionID == uuid.lowercased())
   }
 
   @Test

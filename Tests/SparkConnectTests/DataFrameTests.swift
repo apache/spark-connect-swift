@@ -52,9 +52,12 @@ struct DataFrameTests {
   @Test
   func rdd() async throws {
     let spark = try await SparkSession.builder.getOrCreate()
-    await #expect(throws: SparkConnectError.UnsupportedOperation) {
+    let error = try await #require(throws: SparkConnectError.self) {
       try await spark.range(1).rdd()
     }
+    #expect(error == .UnsupportedOperation)
+    #expect(error.errorClass == "UNSUPPORTED_CONNECT_FEATURE.RDD")
+    #expect(error.sqlState == "0A000")
     await spark.stop()
   }
 

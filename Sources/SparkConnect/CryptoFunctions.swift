@@ -17,6 +17,12 @@
 // under the License.
 //
 
+// These functions only build SQL expressions that the server evaluates; no encryption or
+// authentication is performed by this client. A key passed as a literal becomes part of the
+// query plan, so it can show up in server logs, the Spark UI, and plan output such as
+// `DataFrame/explain(_:)`. Read keys from a column of an access-controlled source instead of
+// embedding them in the plan whenever that matters.
+
 /// Returns an encrypted value of `input` using AES in the given `mode` with the specified
 /// `padding`. Key lengths of 16, 24 and 32 bytes are supported. Supported combinations of
 /// (`mode`, `padding`) are ('ECB', 'PKCS'), ('GCM', 'NONE') and ('CBC', 'PKCS').

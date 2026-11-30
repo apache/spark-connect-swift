@@ -25,6 +25,11 @@ import GRPCCore
 import GRPCProtobuf
 
 enum GrpcErrorConverter {
+  /// Convert an ``RPCError`` into a ``SparkConnectError`` after enriching it with the
+  /// server-side error chain fetched by an additional `FetchErrorDetails` RPC
+  /// like `org.apache.spark.sql.connect.client.GrpcExceptionConverter.fetchEnrichedError`.
+  /// The RPC call is best-effort at-most-once without retries, and any failure silently
+  /// falls back to the un-enriched conversion in order not to mask the original error.
   static func convert(
     _ error: RPCError,
     fetchingDetailsWith client: GRPCClient<some ClientTransport>,

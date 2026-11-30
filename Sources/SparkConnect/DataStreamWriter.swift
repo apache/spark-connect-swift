@@ -186,6 +186,9 @@ public actor DataStreamWriter: Sendable {
 
     let response = try await df.spark.client.execute(df.spark.sessionID, command)
     let result = try response.firstOrThrow(\.writeStreamOperationStartResult)
+    // `result.queryStartedEventJson` is intentionally ignored because this client does not
+    // support `StreamingQueryListener` yet. Reference clients (PySpark/Scala) parse it and
+    // post it to their listener bus, which is a no-op when no listener is registered.
 
     let query = try await StreamingQuery(result.queryID, result.name, self.df.sparkSession)
 

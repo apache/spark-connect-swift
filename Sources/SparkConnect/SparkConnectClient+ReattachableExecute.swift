@@ -163,6 +163,8 @@ extension SparkConnectClient {
     await releaseAll(initialRequest)
   }
 
+  /// Inform the server to release the operation of `request` after receiving all responses or
+  /// giving up, ignoring failures because the server releases abandoned executions by itself.
   private func releaseAll(_ request: ExecutePlanRequest) async {
     try? await withGPRC(retryable: false) { client in
       let service = SparkConnectService.Client(wrapping: client)

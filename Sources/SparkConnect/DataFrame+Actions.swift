@@ -29,6 +29,7 @@ import Synchronization
 extension DataFrame {
 
   private func execute() async throws -> [RecordBatch] {
+    // Batches are local to each call since concurrent actions can interleave on this actor.
     let batches = Mutex([RecordBatch]())
     let chunks = Mutex([Data]())
 

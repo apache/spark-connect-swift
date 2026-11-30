@@ -236,6 +236,8 @@ public actor DataFrame: Sendable {
   }
 
   deinit {
+    // `deinit` cannot be `async`, so send `RemoveCachedRemoteRelationCommand` best-effort
+    // in a detached task like Scala and Python Spark Connect clients.
     if case .cachedRemoteRelation(let cachedRemoteRelation) = plan.root.relType {
       let client = spark.client
       Task {
