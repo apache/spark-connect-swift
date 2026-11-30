@@ -154,6 +154,9 @@ public actor SparkConnectClient {
         maxRequestMessageBytes: maxMessageSize,
         maxResponseMessageBytes: maxMessageSize)
     ])
+    // Keepalive pings detect a silently dead connection, e.g. dropped by a NAT gateway or a load
+    // balancer without TCP RST/FIN, so that a blocked RPC fails with `UNAVAILABLE` and is retried
+    // instead of waiting forever.
     if keepaliveEnabled {
       self.keepalive = HTTP2ClientTransport.Config.Keepalive(
         time: .milliseconds(keepaliveTimeMs),
@@ -187,6 +190,7 @@ public actor SparkConnectClient {
   @discardableResult
   func connect(_ sessionID: String) async throws -> AnalyzePlanResponse {
     try await withGPRC { client in
+      // To prevent server-side `INVALID_HANDLE.FORMAT (SQLSTATE: HY000)` exception.
       if UUID(uuidString: sessionID) == nil {
         throw SparkConnectError.InvalidSessionID
       }
