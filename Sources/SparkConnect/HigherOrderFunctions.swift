@@ -19,17 +19,8 @@
 
 import Synchronization
 
-// MARK: - Higher-order functions
-//
-// These functions take a Swift closure and turn it into a Spark Connect lambda expression. The
-// closures are non-escaping because they are invoked immediately while the expression is built
-// and never stored. The single-argument ``array_sort(_:)`` lives in `CollectionFunctions.swift`.
-
-/// A monotonically increasing counter used to give every lambda variable a unique name.
 private let lambdaVariableID = Atomic<Int>(0)
 
-/// Creates an `UnresolvedNamedLambdaVariable` whose name is `prefix` suffixed with a unique id.
-///
 /// Lambda variable name prefixes (`x`, `y`, `z`) are reused across higher-order functions, so a
 /// unique suffix is required to keep an inner lambda from shadowing an enclosing one.
 private func lambdaVariable(_ prefix: String) -> Column {
@@ -41,7 +32,6 @@ private func lambdaVariable(_ prefix: String) -> Column {
   return Column(expr)
 }
 
-/// Builds a `LambdaFunction` ``Column`` from `arguments` and the given lambda `body`.
 private func lambda(_ arguments: [Column], _ body: Column) -> Column {
   var function = Spark_Connect_Expression.LambdaFunction()
   function.function = body.expr
@@ -51,20 +41,17 @@ private func lambda(_ arguments: [Column], _ body: Column) -> Column {
   return Column(expr)
 }
 
-/// Converts a single-argument Swift closure into a lambda expression ``Column``.
 func createLambda(_ f: (Column) -> Column) -> Column {
   let x = lambdaVariable("x")
   return lambda([x], f(x))
 }
 
-/// Converts a two-argument Swift closure into a lambda expression ``Column``.
 func createLambda(_ f: (Column, Column) -> Column) -> Column {
   let x = lambdaVariable("x")
   let y = lambdaVariable("y")
   return lambda([x, y], f(x, y))
 }
 
-/// Converts a three-argument Swift closure into a lambda expression ``Column``.
 func createLambda(_ f: (Column, Column, Column) -> Column) -> Column {
   let x = lambdaVariable("x")
   let y = lambdaVariable("y")

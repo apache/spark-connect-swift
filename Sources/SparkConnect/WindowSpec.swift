@@ -129,7 +129,6 @@ public struct WindowSpec: Sendable {
     return WindowSpec(partitionSpec, orderSpec, frame)
   }
 
-  /// A row-based boundary is an offset of the row position, so it must fit in `Int32` like Scala.
   private func rowBoundary(
     _ value: Int64, _ unbounded: Int64
   ) throws -> Spark_Connect_Expression.Window.WindowFrame.FrameBoundary {

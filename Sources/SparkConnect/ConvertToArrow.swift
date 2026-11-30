@@ -23,21 +23,11 @@ import FoundationEssentials
 import Foundation
 #endif
 
-/// A utility to convert local data into an `Apache Arrow` IPC stream for `LocalRelation`.
 enum ConvertToArrow {
-  /// An `Apache Arrow` field metadata key which `Apache Spark` uses to carry the fractional-second
-  /// precision of a `TIME(p)` column, because the `Apache Arrow` `Time` type has no such field.
   private static let timePrecisionKey = "SPARK::time::precision"
 
-  /// An `Apache Arrow` field metadata key which `Apache Spark` uses to carry the fractional-second
-  /// precision of a `TIMESTAMP_NTZ(p)` or `TIMESTAMP_LTZ(p)` column with nanosecond precision.
   private static let timestampNanosPrecisionKey = "SPARK::timestampNanos::precision"
 
-  /// Convert the given rows into an `Apache Arrow` IPC stream according to the Spark schema.
-  /// - Parameters:
-  ///   - data: An array of rows whose values are ordered like the schema fields.
-  ///   - schema: A `ProtoStructType` describing the field names and types.
-  /// - Returns: A serialized `Apache Arrow` IPC stream.
   static func toArrowIPCStream(_ data: [[Sendable?]], _ schema: ProtoStructType) throws -> Data {
     for row in data where row.count != schema.fields.count {
       throw SparkConnectError.InvalidArgument
@@ -53,7 +43,6 @@ enum ConvertToArrow {
     }
     switch batchBuilder.finish() {
     case .success(let batch):
-      // Like PySpark, keep the number of rows even if there are no columns.
       let batches = [RecordBatch(batch.schema, columns: batch.columns, length: UInt(data.count))]
       switch ArrowWriter().writeStreaming(
         ArrowWriter.Info(.recordbatch, schema: batch.schema, batches: batches))
@@ -68,7 +57,6 @@ enum ConvertToArrow {
     }
   }
 
-  /// Build the `Apache Arrow` field metadata for the given Spark data type, if any.
   private static func metadata(_ dataType: ProtoDataType) -> [String: String]? {
     switch dataType.kind {
     case .time(let time) where time.hasPrecision:
@@ -82,7 +70,6 @@ enum ConvertToArrow {
     }
   }
 
-  /// Build an Arrow column from the given values according to the Spark data type.
   private static func toArrowColumn(_ column: [Sendable?], _ dataType: ProtoDataType) throws
     -> ArrowArrayHolder
   {
@@ -138,9 +125,6 @@ enum ConvertToArrow {
     }
   }
 
-  /// Append the given values to the builder while mapping `nil` to `null`.
-  /// Unlike `appendAny`, a value which is not convertible throws ``SparkConnectError/InvalidType``
-  /// instead of being appended as `null` silently.
   private static func fill<T, U>(
     _ builder: ArrowArrayBuilder<T, U>, _ column: [Sendable?],
     _ convert: (Sendable) -> T.ItemType?
@@ -158,7 +142,6 @@ enum ConvertToArrow {
     return try builder.toHolder()
   }
 
-  /// Returns the nanoseconds since the Unix epoch, or `nil` if it overflows `Int64`.
   private static func toEpochNanos(_ value: TimestampNanos) -> Int64? {
     let (micros, overflow) = value.epochMicros.multipliedReportingOverflow(by: 1_000)
     guard !overflow else { return nil }

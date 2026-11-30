@@ -17,14 +17,6 @@
 // under the License.
 //
 
-// MARK: - Theta sketch functions
-//
-// These functions operate on the compact binary representation of a Datasketches `ThetaSketch`,
-// a probabilistic data structure that estimates the number of distinct values in a data set and
-// supports set operations. The estimates are approximate. Sketches are produced by the
-// ``theta_sketch_agg(_:)``, ``theta_union_agg(_:)`` and ``theta_intersection_agg(_:)`` aggregate
-// functions in `AggregateFunctions.swift`.
-
 /// Returns the set difference of two Datasketches `ThetaSketch` objects, that is the elements
 /// that are in `col1` but not in `col2`, using a Datasketches `AnotB` object.
 /// This requires Apache Spark 4.1.0 or later.

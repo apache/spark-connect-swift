@@ -17,8 +17,6 @@
 // under the License.
 //
 
-// MARK: - CSV functions
-
 /// Parses a column containing a CSV string into a struct with the given schema.
 /// Returns `NULL`, in the case of an unparseable string.
 /// - Parameters:

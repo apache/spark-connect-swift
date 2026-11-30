@@ -21,8 +21,6 @@
 public actor RuntimeConf {
   private let client: SparkConnectClient
 
-  /// Create a `RuntimeConf` instance with the given client.
-  /// - Parameter client: A client to talk to the Spark Connect server.
   init(_ client: SparkConnectClient) {
     self.client = client
   }

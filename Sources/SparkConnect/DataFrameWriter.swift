@@ -146,7 +146,6 @@ public actor DataFrameWriter: Sendable {
   private func executeWriteOperation(_ f: () -> WriteOperation) async throws {
     var write = f()
 
-    // Cannot both be set
     guard write.path.isEmpty || write.table.tableName.isEmpty else {
       throw SparkConnectError.InvalidArgument
     }

@@ -17,17 +17,6 @@
 // under the License.
 //
 
-// MARK: - Tuple sketch functions
-//
-// These functions operate on the compact binary representation of a Datasketches `TupleSketch`,
-// a probabilistic data structure that estimates the number of distinct keys in a data set while
-// carrying a summary value per key, and supports set operations. The estimates are approximate.
-// There is one sketch per summary type, `_double` and `_integer`, and the `_theta` variants
-// combine a `TupleSketch` with a `ThetaSketch` produced by the functions in
-// `ThetaSketchFunctions.swift`. Sketches are produced by the `tuple_sketch_agg_*`,
-// `tuple_union_agg_*` and `tuple_intersection_agg_*` aggregate functions in
-// `AggregateFunctions.swift`.
-
 /// Returns the set difference of two Datasketches `TupleSketch` with double summaries objects,
 /// that is the entries whose keys are in `col1` but not in `col2`.
 /// This requires Apache Spark 4.2.0 or later.

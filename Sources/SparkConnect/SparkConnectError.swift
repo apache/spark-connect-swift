@@ -20,7 +20,7 @@
 /// A enum for ``SparkConnect`` package errors
 ///
 /// Each case carries a ``SparkConnectError/Details-swift.struct`` payload with the error message
-/// and, for server-side errors, the Spark error class and SQLSTATE.
+/// and, if available, the Spark error class and SQLSTATE.
 ///
 /// Note that the equality of ``SparkConnectError`` compares only the error kind and
 /// ignores the attached ``SparkConnectError/Details-swift.struct``.
@@ -63,9 +63,9 @@ public enum SparkConnectError: Error, Sendable, Equatable {
   public struct Details: Sendable, Equatable {
     /// An error message.
     public let message: String
-    /// A Spark error class like `TABLE_OR_VIEW_NOT_FOUND` if the server provides it.
+    /// A Spark error class like `TABLE_OR_VIEW_NOT_FOUND` if available.
     public let errorClass: String?
-    /// A SQLSTATE like `42P01` if the server provides it.
+    /// A SQLSTATE like `42P01` if available.
     public let sqlState: String?
     /// The message parameters of the error class.
     public let messageParameters: [String: String]
@@ -125,8 +125,6 @@ public enum SparkConnectError: Error, Sendable, Equatable {
   case tableOrViewNotFound(Details)
   case unsupportedOperation(Details)
 
-  // Compatibility members to keep the original case spellings working
-  // for `throw`/`catch`/`#expect(throws:)` call sites.
   public static var CatalogNotFound: SparkConnectError { .catalogNotFound(Details()) }
   public static var ColumnNotFound: SparkConnectError { .columnNotFound(Details()) }
   public static var DataSourceNotFound: SparkConnectError { .dataSourceNotFound(Details()) }
@@ -167,10 +165,10 @@ public enum SparkConnectError: Error, Sendable, Equatable {
   /// An error message.
   public var message: String { details.message }
 
-  /// A Spark error class like `TABLE_OR_VIEW_NOT_FOUND` if the server provides it.
+  /// A Spark error class like `TABLE_OR_VIEW_NOT_FOUND` if available.
   public var errorClass: String? { details.errorClass }
 
-  /// A SQLSTATE like `42P01` if the server provides it.
+  /// A SQLSTATE like `42P01` if available.
   public var sqlState: String? { details.sqlState }
 
   /// The message parameters of the error class.

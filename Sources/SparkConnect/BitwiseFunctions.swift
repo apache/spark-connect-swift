@@ -17,8 +17,6 @@
 // under the License.
 //
 
-// MARK: - Bitwise functions
-
 /// Returns the number of bits that are set in the given value as an unsigned 64-bit integer,
 /// or `NULL` if the argument is `NULL`.
 /// - Parameter col: A ``Column`` that evaluates to an integral or boolean.

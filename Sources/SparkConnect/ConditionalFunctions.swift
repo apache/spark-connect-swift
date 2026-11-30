@@ -17,8 +17,6 @@
 // under the License.
 //
 
-// MARK: - Conditional functions
-
 /// Returns the first column that is not null, or null if all inputs are null.
 /// - Parameter cols: ``Column``s to coalesce.
 /// - Returns: A ``Column``.

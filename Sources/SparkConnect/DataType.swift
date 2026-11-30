@@ -187,9 +187,6 @@ public indirect enum DataType: Sendable, Equatable {
 }
 
 extension DataType {
-  /// A type string usable in DDL like Spark SQL's `DataType.sql`, e.g. `INT` or
-  /// `STRUCT<x: INT NOT NULL>`. Unlike ``simpleString``, struct field names are quoted
-  /// if needed and their `NOT NULL` constraints are kept.
   var sql: String {
     switch self {
     case .array(let elementType, _):
@@ -207,7 +204,6 @@ extension DataType {
     }
   }
 
-  /// Convert to the `Spark Connect` protobuf representation.
   var toProtoDataType: ProtoDataType {
     var proto = ProtoDataType()
     switch self {
@@ -321,7 +317,6 @@ extension DataType {
     return proto
   }
 
-  /// Create a public ``DataType`` from an Apache Arrow ``ArrowType``.
   init(_ arrowType: ArrowType) throws {
     switch arrowType.id {
     case .boolean:
@@ -360,7 +355,6 @@ extension DataType {
     }
   }
 
-  /// Create a public ``DataType`` from the `Spark Connect` protobuf representation.
   init(_ proto: ProtoDataType) throws {
     switch proto.kind {
     case .null:

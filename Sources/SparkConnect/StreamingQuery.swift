@@ -70,8 +70,6 @@ public actor StreamingQuery: Sendable {
     self.sparkSession = sparkSession
   }
 
-  /// Creates a query from the ids sent by the server.
-  /// - Throws: `SparkConnectError.InvalidArgument` if the server sent a non-UUID id or run id.
   init(
     _ queryID: StreamingQueryInstanceId, _ name: String, _ sparkSession: SparkSession
   ) throws {

@@ -28,7 +28,6 @@ import Synchronization
 
 /// Conceptually the remote spark session that communicates with the server
 public actor SparkConnectClient {
-  /// The default `grpc_max_message_size`, 128 MiB, which is the same as Scala and Python clients.
   static let DEFAULT_GRPC_MAX_MESSAGE_SIZE = 128 * 1024 * 1024
 
   /// The default `grpc_keepalive_time_ms`, 5 minutes, which is the minimum interval between
@@ -37,8 +36,6 @@ public actor SparkConnectClient {
   /// Spark 4.3 servers allow.
   static let DEFAULT_GRPC_KEEPALIVE_TIME_MS = 5 * 60 * 1000
 
-  /// The default `grpc_keepalive_timeout_ms`, 20 seconds, which is the same as Scala and Python
-  /// clients.
   static let DEFAULT_GRPC_KEEPALIVE_TIMEOUT_MS = 20 * 1000
 
   var clientType: String = "swift"
@@ -50,10 +47,11 @@ public actor SparkConnectClient {
   let transportSecurity: HTTP2ClientTransport.Posix.TransportSecurity
   let maxMessageSize: Int
   let serviceConfig: ServiceConfig
-  /// The keepalive configuration of gRPC connections, or nil if `grpc_keepalive_enabled=false`.
   let keepalive: HTTP2ClientTransport.Config.Keepalive?
   var intercepters: [ClientInterceptor] = []
   let userContext: UserContext
+  /// The `session_id` parameter of the connection string, if any.
+  let connectionSessionID: String?
   /// The server-side session ID observed by ``connect(_:)``. It is sent back as
   /// `client_observed_server_side_session_id` in requests in order to make the server reject them
   /// with `INVALID_HANDLE.SESSION_CHANGED` when the server-side session changed, e.g., after the
@@ -62,19 +60,10 @@ public actor SparkConnectClient {
   var sessionID: String? = nil
   var tags = Set<String>()
 
-  /// A ``GRPCClient`` shared by every RPC of this client. It is created lazily on the first RPC
-  /// and reused until ``stop()`` shuts it down.
   private var grpcClient: GRPCClient<GRPCNIOTransportHTTP2.HTTP2ClientTransport.Posix>? = nil
 
-  /// A task running the connections of ``grpcClient``.
   private var runTask: Task<Void, Never>? = nil
 
-  /// Create a client to use GRPCClient.
-  /// - Parameters:
-  ///   - remote: A string to connect `Spark Connect` server.
-  /// - Throws: `SparkConnectError.InvalidArgument` if `remote` is not a valid `sc://` connection
-  /// string, a parameter has no value, or `grpc_max_message_size`, `grpc_keepalive_time_ms` or
-  /// `grpc_keepalive_timeout_ms` is not a positive integer.
   init(remote: String) throws {
     guard let url = URL(string: remote), url.scheme == "sc" else {
       throw SparkConnectError.InvalidArgument
@@ -88,6 +77,7 @@ public actor SparkConnectClient {
     var keepaliveTimeMs = Self.DEFAULT_GRPC_KEEPALIVE_TIME_MS
     var keepaliveTimeoutMs = Self.DEFAULT_GRPC_KEEPALIVE_TIMEOUT_MS
     var keepaliveWithoutCalls = true
+    var connectionSessionID: String? = nil
     let processInfo = ProcessInfo.processInfo
     #if os(macOS) || os(Linux)
       var userName = processInfo.environment["SPARK_USER"] ?? processInfo.userName
@@ -120,8 +110,10 @@ public actor SparkConnectClient {
       case URIParams.PARAM_GRPC_KEEPALIVE_WITHOUT_CALLS:
         keepaliveWithoutCalls = String(kv[1]).lowercased() == "true"
       case URIParams.PARAM_SESSION_ID:
-        // SparkSession handles this.
-        break
+        guard let uuid = UUID(uuidString: String(kv[1])) else {
+          throw SparkConnectError.InvalidSessionID
+        }
+        connectionSessionID = uuid.uuidString.lowercased()
       case URIParams.PARAM_USER_AGENT:
         clientType = String(kv[1])
       case URIParams.PARAM_TOKEN:
@@ -138,6 +130,7 @@ public actor SparkConnectClient {
         print("Unknown parameter: \(kv[0])")
       }
     }
+    self.connectionSessionID = connectionSessionID
     self.token = token ?? ProcessInfo.processInfo.environment["SPARK_CONNECT_AUTHENTICATE_TOKEN"]
     if let token = self.token {
       self.intercepters.append(BearerTokenInterceptor(token: token))
@@ -175,8 +168,6 @@ public actor SparkConnectClient {
     self.userContext = userName.toUserContext
   }
 
-  /// Stop the connection by releasing the server-side session and shutting down the shared
-  /// gRPC channel. A subsequent RPC re-creates the channel.
   func stop() async {
     if self.sessionID != nil {
       try? await withGPRC { client in
@@ -196,10 +187,6 @@ public actor SparkConnectClient {
     }
   }
 
-  /// Connect to the `Spark Connect` server with the given session ID string.
-  /// As a test connection, this sends the server `SparkVersion` request.
-  /// - Parameter sessionID: A string for the session ID.
-  /// - Returns: An `AnalyzePlanResponse` instance for `SparkVersion`
   @discardableResult
   func connect(_ sessionID: String) async throws -> AnalyzePlanResponse {
     try await withGPRC { client in
@@ -223,11 +210,6 @@ public actor SparkConnectClient {
     }
   }
 
-  /// Return the ``GRPCClient`` shared by every RPC of this client. On the first call, a gRPC
-  /// channel is created and started in a detached task which runs until ``stop()`` begins its
-  /// graceful shutdown. The channel re-resolves the target and reconnects on its own when a
-  /// connection is lost or closed after being idle.
-  /// - Returns: A running ``GRPCClient`` instance.
   func getGRPCClient() throws -> GRPCClient<GRPCNIOTransportHTTP2.HTTP2ClientTransport.Posix> {
     if let grpcClient = self.grpcClient {
       return grpcClient
@@ -266,9 +248,6 @@ public actor SparkConnectClient {
     return self.intercepters
   }
 
-  /// Create a ``ConfigRequest`` instance for `Set` operation.
-  /// - Parameter map: A map of key-value string pairs.
-  /// - Returns: A ``ConfigRequest`` instance.
   func getConfigRequestSet(map: [String: String]) -> ConfigRequest {
     var request = ConfigRequest()
     request.operation = ConfigRequest.Operation()
@@ -278,9 +257,6 @@ public actor SparkConnectClient {
     return request
   }
 
-  /// Request the server to set a map of configurations for this session.
-  /// - Parameter map: A map of key-value pairs to set.
-  /// - Returns: Always return true.
   @discardableResult
   func setConf(map: [String: String]) async throws -> Bool {
     try await withGPRC { client in
@@ -297,9 +273,6 @@ public actor SparkConnectClient {
     }
   }
 
-  /// Create a ``ConfigRequest`` instance for `Unset` operation.
-  /// - Parameter key: A string for key to unset.
-  /// - Returns: A ``ConfigRequest`` instance.
   func getConfigRequestUnset(keys: [String]) -> ConfigRequest {
     var request = ConfigRequest()
     request.operation = ConfigRequest.Operation()
@@ -309,9 +282,6 @@ public actor SparkConnectClient {
     return request
   }
 
-  /// Request the server to unset keys
-  /// - Parameter keys: An array of keys
-  /// - Returns: Always return true
   @discardableResult
   func unsetConf(keys: [String]) async throws -> Bool {
     try await withGPRC { client in
@@ -328,9 +298,6 @@ public actor SparkConnectClient {
     }
   }
 
-  /// Create a ``ConfigRequest`` instance for `Get` operation.
-  /// - Parameter keys: An array of keys to get.
-  /// - Returns: A `ConfigRequest` instance.
   func getConfigRequestGet(keys: [String]) -> ConfigRequest {
     var request = ConfigRequest()
     request.operation = ConfigRequest.Operation()
@@ -340,9 +307,6 @@ public actor SparkConnectClient {
     return request
   }
 
-  /// Request the server to get a value of the given key.
-  /// - Parameter key: A string for key to look up.
-  /// - Returns: A string for the value of the key.
   func getConf(_ key: String) async throws -> String {
     try await withGPRC { client in
       let service = SparkConnectService.Client(wrapping: client)
@@ -358,8 +322,6 @@ public actor SparkConnectClient {
     }
   }
 
-  /// Extract the value of the given key from a `Get` response.
-  /// - Throws: ``SparkConnectError/sqlConfNotFound(_:)`` if the response has no pair.
   static func getConfValue(
     _ key: String, from response: Spark_Connect_ConfigResponse
   ) throws -> String {
@@ -370,9 +332,6 @@ public actor SparkConnectClient {
     return pair.value
   }
 
-  /// Create a ``ConfigRequest`` instance for `GetWithDefault` operation.
-  /// - Parameter pairs: A key-value dictionary.
-  /// - Returns: A `ConfigRequest` instance.
   func getConfigRequestGetWithDefault(_ pairs: [String: String]) -> ConfigRequest {
     var request = ConfigRequest()
     request.operation = ConfigRequest.Operation()
@@ -382,12 +341,6 @@ public actor SparkConnectClient {
     return request
   }
 
-  /// Returns the value of Spark runtime configuration property for the given key. If the key is
-  /// not set yet, return the user given `value`. This is useful when its default value defined
-  /// by Apache Spark is not the desired one.
-  /// - Parameters:
-  ///   - key: A string for the configuration key.
-  ///   - value: A default value for the configuration.
   func getConfWithDefault(_ key: String, _ value: String) async throws -> String {
     try await withGPRC { client in
       let service = SparkConnectService.Client(wrapping: client)
@@ -409,9 +362,6 @@ public actor SparkConnectClient {
     }
   }
 
-  /// Create a ``ConfigRequest`` instance for `GetOption` operation.
-  /// - Parameter keys: An array of keys to get.
-  /// - Returns: A `ConfigRequest` instance.
   func getConfigRequestGetOption(_ keys: [String]) -> ConfigRequest {
     var request = ConfigRequest()
     request.operation = ConfigRequest.Operation()
@@ -421,9 +371,6 @@ public actor SparkConnectClient {
     return request
   }
 
-  /// Request the server to get a value of the given key.
-  /// - Parameter key: A string for key to look up.
-  /// - Returns: A string or nil for the value of the key.
   func getConfOption(_ key: String) async throws -> String? {
     try await withGPRC { client in
       let service = SparkConnectService.Client(wrapping: client)
@@ -445,8 +392,6 @@ public actor SparkConnectClient {
     }
   }
 
-  /// Create a ``ConfigRequest`` for `GetAll` operation.
-  /// - Returns: A `ConfigRequest` instance.
   func getConfigRequestGetAll() -> ConfigRequest {
     var request = ConfigRequest()
     request.operation = ConfigRequest.Operation()
@@ -455,8 +400,6 @@ public actor SparkConnectClient {
     return request
   }
 
-  /// Request the server to get all configurations.
-  /// - Returns: A map of key-value pairs.
   func getConfAll() async throws -> [String: String] {
     try await withGPRC { client in
       let service = SparkConnectService.Client(wrapping: client)
@@ -476,8 +419,6 @@ public actor SparkConnectClient {
     }
   }
 
-  /// Create a ``ConfigRequest`` for `IsModifiable` operation.
-  /// - Returns: A `ConfigRequest` instance.
   func getConfigRequestIsModifiable(_ keys: [String]) -> ConfigRequest {
     var request = ConfigRequest()
     request.operation = ConfigRequest.Operation()
@@ -487,12 +428,6 @@ public actor SparkConnectClient {
     return request
   }
 
-  /// Indicates whether the configuration property with the given key is modifiable in the current
-  /// session.
-  /// - Parameter key: A string for the configuration look-up.
-  /// - Returns: `true` if the configuration property is modifiable. For static SQL, Spark Core, invalid
-  /// (not existing) and other non-modifiable configuration properties, the returned value is
-  /// `false`.
   func isModifiable(_ key: String) async throws -> Bool {
     try await withGPRC { client in
       let service = SparkConnectService.Client(wrapping: client)
@@ -508,7 +443,6 @@ public actor SparkConnectClient {
     }
   }
 
-  /// Create a `Plan` with a root `Relation` configured by the given closure.
   static func createPlan(_ configure: (inout Relation) -> Void) -> Plan {
     var relation = Relation()
     configure(&relation)
@@ -523,11 +457,6 @@ public actor SparkConnectClient {
     return Self.createPlan { $0.localRelation = localRelation }
   }
 
-  /// Create a `Plan` with a `LocalRelation` containing the given `Apache Arrow` IPC stream.
-  /// - Parameters:
-  ///   - data: An `Apache Arrow` IPC stream.
-  ///   - schema: A DDL-formatted schema string.
-  /// - Returns: A `Plan` instance.
   func getLocalRelation(_ data: Data, _ schema: String) -> Plan {
     var localRelation = Spark_Connect_LocalRelation()
     localRelation.data = data
@@ -535,23 +464,12 @@ public actor SparkConnectClient {
     return Self.createPlan { $0.localRelation = localRelation }
   }
 
-  /// Create a `Plan` with a `CachedLocalRelation` referring to a `LocalRelation` cached in the
-  /// server-side session.
-  /// - Parameter hash: A SHA-256 hash of the serialized `LocalRelation`, returned by
-  ///   ``cacheLocalRelation(_:_:)``.
-  /// - Returns: A `Plan` instance.
   func getCachedLocalRelation(_ hash: String) -> Plan {
     var cachedLocalRelation = Spark_Connect_CachedLocalRelation()
     cachedLocalRelation.hash = hash
     return Self.createPlan { $0.cachedLocalRelation = cachedLocalRelation }
   }
 
-  /// Create a `Plan` instance for `Range` relation.
-  /// - Parameters:
-  ///   - start: A start of the range.
-  ///   - end: A end (exclusive) of the range.
-  ///   - step: A step value for the range from `start` to `end`.
-  /// - Returns:  A `Plan` instance.
   func getPlanRange(_ start: Int64, _ end: Int64, _ step: Int64) -> Plan {
     var range = Range()
     range.start = start
@@ -560,11 +478,6 @@ public actor SparkConnectClient {
     return Self.createPlan { $0.range = range }
   }
 
-  /// Create a ``ExecutePlanRequest`` instance with the given plan.
-  /// The operation ID is created by UUID.
-  /// - Parameters:
-  ///   - plan: A plan to execute.
-  /// - Returns: An ``ExecutePlanRequest`` instance.
   func getExecutePlanRequest(_ plan: Plan) async
     -> ExecutePlanRequest
   {
@@ -580,7 +493,6 @@ public actor SparkConnectClient {
     request.operationID = UUID().uuidString.lowercased()
     request.tags = Array(tags)
     request.plan = plan
-    // Allow the server to split large Arrow batches into chunks which `DataFrame` assembles.
     var chunkingOptions = ResultChunkingOptions()
     chunkingOptions.allowArrowBatchChunking = true
     var option = ExecutePlanRequest.RequestOption()
@@ -589,10 +501,6 @@ public actor SparkConnectClient {
     return request
   }
 
-  /// Create a ``AnalyzePlanRequest`` instance with the given plan.
-  /// - Parameters:
-  ///   - plan: A plan to analyze.
-  /// - Returns: An ``AnalyzePlanRequest`` instance
   func getAnalyzePlanRequest(_ sessionID: String, _ plan: Plan) async
     -> AnalyzePlanRequest
   {
@@ -1030,13 +938,10 @@ public actor SparkConnectClient {
 
   private var observations: [String: Observation] = [:]
 
-  /// Register an ``Observation`` to receive the observed metrics of its name.
   func addObservation(_ observation: Observation) {
     observations[observation.name] = observation
   }
 
-  /// Update the registered ``Observation``s with the observed metrics of an
-  /// `ExecutePlanResponse`.
   func updateObservations(_ metrics: [ExecutePlanResponse.ObservedMetrics]) async {
     for metric in metrics {
       guard let observation = observations[metric.name] else { continue }
@@ -1077,7 +982,6 @@ public actor SparkConnectClient {
     return plan
   }
 
-  /// Register a Java user-defined function as a SQL function.
   func registerJava(_ name: String, _ className: String, _ returnType: DataType?) async throws {
     var javaUDF = Spark_Connect_JavaUDF()
     javaUDF.className = className
@@ -1196,10 +1100,6 @@ public actor SparkConnectClient {
     }
   }
 
-  /// Clone the current session on the server side.
-  /// - Parameter newSessionID: An optional session ID for the cloned session (must be a valid
-  /// UUID). If not provided, the server generates a new UUID.
-  /// - Returns: A ``CloneSessionResponse`` instance containing the new session ID.
   func cloneSession(_ newSessionID: String? = nil) async throws -> CloneSessionResponse {
     var request = CloneSessionRequest()
     request.sessionID = self.sessionID!
@@ -1221,9 +1121,6 @@ public actor SparkConnectClient {
     }
   }
 
-  /// Parse a DDL string to ``Spark_Connect_DataType`` instance.
-  /// - Parameter ddlString: A string to parse.
-  /// - Returns: A ``Spark_Connect_DataType`` instance.
   @discardableResult
   func ddlParse(_ ddlString: String) async throws -> Spark_Connect_DataType {
     try await withGPRC { client in
@@ -1240,9 +1137,6 @@ public actor SparkConnectClient {
     }
   }
 
-  /// Convert an JSON string to a DDL string.
-  /// - Parameter jsonString: A JSON string.
-  /// - Returns: A DDL string.
   func jsonToDdl(_ jsonString: String) async throws -> String {
     try await withGPRC { client in
       let service = SparkConnectService.Client(wrapping: client)
@@ -1303,7 +1197,6 @@ public actor SparkConnectClient {
     if let usingColumns {
       join.usingColumns = usingColumns
     }
-    // join.joinDataType = Join.JoinDataType()
     return createPlan { $0.join = join }
   }
 

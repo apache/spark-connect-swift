@@ -17,8 +17,6 @@
 // under the License.
 //
 
-// MARK: - Misc functions
-
 /// Returns `null` if the input column is `true`, and throws an exception otherwise.
 /// - Parameter col: A ``Column`` that evaluates to the boolean condition to check.
 /// - Returns: A ``Column`` that always evaluates to `null`.

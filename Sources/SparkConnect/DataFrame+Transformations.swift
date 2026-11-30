@@ -17,14 +17,7 @@
 // under the License.
 //
 
-/// Extension providing transformation operations on ``DataFrame``.
-///
-/// Transformations are lazy operations that return a new ``DataFrame``
-/// without triggering computation. They include column operations,
-/// filtering, sorting, joins, set operations, partitioning, and more.
 extension DataFrame {
-
-  // MARK: - Column Operations
 
   /// Selects a subset of existing columns using column names.
   /// - Parameter cols: Column names
@@ -344,8 +337,6 @@ extension DataFrame {
       spark: self.spark, plan: SparkConnectClient.getWithColumns(self.plan.root, colsMap))
   }
 
-  // MARK: - Filtering and Sorting
-
   /// Filters rows using the given condition.
   ///
   /// The condition should be a SQL expression that evaluates to a boolean value.
@@ -608,8 +599,6 @@ extension DataFrame {
     return try randomSplit(weights, Int64.random(in: Int64.min...Int64.max))
   }
 
-  // MARK: - Join Operations
-
   /// Join with another DataFrame.
   ///
   /// This performs an inner join and requires a subsequent join predicate.
@@ -851,8 +840,6 @@ extension DataFrame {
     return DataFrame(spark: self.spark, plan: plan)
   }
 
-  // MARK: - Set Operations
-
   /// Returns a new `DataFrame` containing rows in this `DataFrame` but not in another `DataFrame`.
   /// This is equivalent to `EXCEPT DISTINCT` in SQL.
   /// - Parameter other: A `DataFrame` to exclude.
@@ -938,8 +925,6 @@ extension DataFrame {
     )
     return DataFrame(spark: self.spark, plan: plan)
   }
-
-  // MARK: - Partitioning
 
   private func buildRepartition(numPartitions: Int32, shuffle: Bool) -> DataFrame {
     let plan = SparkConnectClient.getRepartition(self.plan.root, numPartitions, shuffle)
@@ -1032,8 +1017,6 @@ extension DataFrame {
   public func coalesce(_ numPartitions: Int32) -> DataFrame {
     return buildRepartition(numPartitions: numPartitions, shuffle: false)
   }
-
-  // MARK: - Data Shape
 
   /// Returns a new ``Dataset`` that contains only the unique rows from this ``Dataset``.
   /// This is an alias for `dropDuplicates`.
@@ -1143,8 +1126,6 @@ extension DataFrame {
     return DataFrame(spark: self.spark, plan: plan)
   }
 
-  // MARK: - Grouping
-
   /// Groups the DataFrame using the specified columns.
   ///
   /// This method is used to perform aggregations on groups of data.
@@ -1216,8 +1197,6 @@ extension DataFrame {
   public func groupingSets(_ groupingSets: [[String]], _ cols: String...) -> GroupedData {
     return GroupedData(self, GroupType.groupingSets, cols, nil, groupingSets)
   }
-
-  // MARK: - Hints and Watermark
 
   /// Specifies some hint on the current Dataset.
   /// - Parameters:

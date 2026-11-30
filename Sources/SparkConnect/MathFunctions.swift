@@ -17,8 +17,6 @@
 // under the License.
 //
 
-// MARK: - Math functions
-
 /// Computes the absolute value.
 /// - Parameter col: A ``Column``.
 /// - Returns: A ``Column``.

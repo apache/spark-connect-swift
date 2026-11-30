@@ -17,8 +17,6 @@
 // under the License.
 //
 
-// MARK: - URL functions
-
 /// Extracts a part from a URL.
 /// - Parameters:
 ///   - url: A ``Column`` that evaluates to a URL string.

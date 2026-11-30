@@ -17,8 +17,6 @@
 // under the License.
 //
 
-// MARK: - Predicate functions
-
 /// Returns true if `col1` is equal to `col2`, treating two nulls as equal.
 /// Unlike the `==` operator, this never returns null.
 /// - Parameters:

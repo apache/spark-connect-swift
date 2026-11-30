@@ -17,8 +17,6 @@
 // under the License.
 //
 
-// MARK: - VARIANT functions
-
 /// Parses a JSON string and constructs a `VARIANT` value.
 /// Throws an exception, in the case of an invalid JSON string.
 /// - Parameter json: A ``Column`` that evaluates to a string containing JSON data.

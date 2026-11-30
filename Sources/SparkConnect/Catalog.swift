@@ -34,8 +34,6 @@ public struct Database: Sendable, Equatable {
   public var locationUri: String
 }
 
-// TODO: Rename `SparkTable` to `Table` after removing Arrow and Flatbuffer
-// from `SparkConnect` module. Currently, `SparkTable` is used to avoid the name conflict.
 public struct SparkTable: Sendable, Equatable {
   public var name: String
   public var catalog: String?
@@ -87,9 +85,6 @@ public actor Catalog: Sendable {
     self.spark = spark
   }
 
-  /// A helper method to create a `Spark_Connect_Catalog`-based plan.
-  /// - Parameter f: A lambda function to create `Spark_Connect_Catalog`.
-  /// - Returns: A ``DataFrame`` contains the result of the given catalog operation.
   private func getDataFrame(_ f: () -> Spark_Connect_Catalog) -> DataFrame {
     var relation = Relation()
     relation.catalog = f()

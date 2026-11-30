@@ -19,8 +19,6 @@
 import GRPCCore
 import Synchronization
 
-/// The stream progress of a reattachable `ExecutePlan` execution, shared with the `@Sendable`
-/// response stream handlers.
 private final class ReattachableExecuteState: Sendable {
   private struct Progress {
     var lastResponseID: String? = nil
@@ -31,7 +29,6 @@ private final class ReattachableExecuteState: Sendable {
 
   private let progress = Mutex(Progress())
 
-  /// Record a received response and assert that the server side session has not changed.
   func record(_ response: ExecutePlanResponse) throws {
     try progress.withLock { p in
       if let id = p.serverSideSessionID, id != response.serverSideSessionID {
@@ -56,8 +53,6 @@ private final class ReattachableExecuteState: Sendable {
 }
 
 extension SparkConnectClient {
-  /// Return a copy of `request` whose `request_options` asks the server to keep the execution
-  /// reattachable with `ReattachExecute` after the response stream is broken.
   static func getReattachableExecutePlanRequest(
     _ request: ExecutePlanRequest
   ) -> ExecutePlanRequest {
@@ -70,8 +65,6 @@ extension SparkConnectClient {
     return reattachableRequest
   }
 
-  /// Create a ``ReattachExecuteRequest`` resuming the response stream of `request` after
-  /// `lastResponseID`, or from the start if nil.
   static func getReattachExecuteRequest(
     _ request: ExecutePlanRequest, _ lastResponseID: String?
   ) -> ReattachExecuteRequest {
@@ -89,7 +82,6 @@ extension SparkConnectClient {
     return reattach
   }
 
-  /// Create a ``ReleaseExecuteRequest`` releasing the whole operation of `request` on the server.
   static func getReleaseAllRequest(_ request: ExecutePlanRequest) -> ReleaseExecuteRequest {
     var release = ReleaseExecuteRequest()
     release.sessionID = request.sessionID
@@ -103,18 +95,6 @@ extension SparkConnectClient {
     return release
   }
 
-  /// Execute `request` as a reattachable execution
-  /// like `org.apache.spark.sql.connect.client.ExecutePlanResponseReattachableIterator`.
-  ///
-  /// The plan is executed with `ReattachOptions.reattachable=true`. When the response stream is
-  /// broken by a retriable RPC error, or ends without a `ResultComplete` message, the stream is
-  /// resumed with `ReattachExecute` after the last received response. The retriable errors are
-  /// governed by ``RetryPolicy/defaultPolicy`` whose backoff is reset whenever an attempt
-  /// receives a new response. The server side buffer is released with a best-effort `release_all`
-  /// `ReleaseExecute` at the end.
-  /// - Parameters:
-  ///   - request: An ``ExecutePlanRequest`` to execute.
-  ///   - processResponse: A handler invoked for each ``ExecutePlanResponse`` in order.
   func executePlanWithReattach(
     _ request: ExecutePlanRequest,
     _ processResponse: @Sendable @escaping (ExecutePlanResponse) async throws -> Void
@@ -155,7 +135,7 @@ extension SparkConnectClient {
       } catch {
         reattach = true
         let responseCount = state.responseCount
-        if Self.isOperationNotFound(error) {
+        if Self.isOperationOrSessionNotFound(error) {
           guard responseCount == 0 else {
             await releaseAll(initialRequest)
             throw SparkConnectError.invalidState(
@@ -169,7 +149,6 @@ extension SparkConnectClient {
           await releaseAll(initialRequest)
           throw error
         }
-        // An attempt which received new responses resets the backoff.
         if responseCount > responseCountAtLastError {
           responseCountAtLastError = responseCount
           retryState = RetryPolicyState(.defaultPolicy)
@@ -193,9 +172,7 @@ extension SparkConnectClient {
     }
   }
 
-  /// Return true if the error means that the operation of the initial `ExecutePlan` doesn't
-  /// exist on the server.
-  private static func isOperationNotFound(_ error: Error) -> Bool {
+  private static func isOperationOrSessionNotFound(_ error: Error) -> Bool {
     guard let error = error as? RPCError else { return false }
     return error.message.contains("INVALID_HANDLE.OPERATION_NOT_FOUND")
       || error.message.contains("INVALID_HANDLE.SESSION_NOT_FOUND")

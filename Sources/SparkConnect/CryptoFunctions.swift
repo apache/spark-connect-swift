@@ -17,8 +17,6 @@
 // under the License.
 //
 
-// MARK: - Crypto functions
-//
 // These functions only build SQL expressions that the server evaluates; no encryption or
 // authentication is performed by this client. A key passed as a literal becomes part of the
 // query plan, so it can show up in server logs, the Spark UI, and plan output such as

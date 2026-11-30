@@ -145,8 +145,6 @@ public struct Column: Sendable {
     return over(WindowSpec())
   }
 
-  // MARK: - Predicates
-
   /// Returns an expression that is true if this column is null.
   ///
   /// ```swift
@@ -227,8 +225,6 @@ public struct Column: Sendable {
   public func eqNullSafe(_ other: some SparkLiteral) -> Column {
     return eqNullSafe(other.toLiteralColumn)
   }
-
-  // MARK: - String methods
 
   /// Returns a SQL `LIKE` expression.
   ///
@@ -333,8 +329,6 @@ public struct Column: Sendable {
     return substr(startPos.toLiteralColumn, len.toLiteralColumn)
   }
 
-  // MARK: - Extraction
-
   /// Returns an expression that gets an item at the given position out of an
   /// array, or gets a value by the given key out of a map.
   ///
@@ -366,8 +360,6 @@ public struct Column: Sendable {
     expr.unresolvedExtractValue = extractValue
     return Column(expr)
   }
-
-  // MARK: - Struct field operations
 
   /// Returns an expression that adds a field to a struct, or replaces the field
   /// if it already exists.
@@ -415,8 +407,6 @@ public struct Column: Sendable {
     expr.updateFields = updateFields
     return Column(expr)
   }
-
-  // MARK: - Conditional expressions
 
   /// Evaluates a list of conditions and returns one of multiple possible result expressions.
   /// If `otherwise(_:)` is not defined at the end, null is returned for
@@ -473,8 +463,6 @@ public struct Column: Sendable {
     return try otherwise(value.toLiteralColumn)
   }
 
-  // MARK: - Bitwise methods
-
   /// Returns an expression computing the bitwise AND (`&`) of this column with another column.
   ///
   /// Note that this is a bitwise operation, unlike the logical ``&&(_:_:)`` operator.
@@ -525,12 +513,9 @@ public struct Column: Sendable {
     return bitwiseXOR(other.toLiteralColumn)
   }
 
-  /// Whether this is a `CASE WHEN` expression without an `otherwise` value yet. A `when`
-  /// expression holds interleaved (condition, value) argument pairs, so an odd number of
-  /// arguments means `otherwise` is already applied.
   private var isChainableCaseWhen: Bool {
-    return expr.unresolvedFunction.functionName == "when"
-      && expr.unresolvedFunction.arguments.count % 2 == 0
+    let hasOtherwise = expr.unresolvedFunction.arguments.count % 2 == 1
+    return expr.unresolvedFunction.functionName == "when" && !hasOtherwise
   }
 
   private func sortOrder(
@@ -558,8 +543,6 @@ public struct Column: Sendable {
     expr.unresolvedFunction = function
     return Column(expr)
   }
-
-  // MARK: - Comparison operators
 
   /// Returns an equality test expression. Note that this returns a ``Column``
   /// expression evaluated by Spark, not a `Bool`.
@@ -596,8 +579,6 @@ public struct Column: Sendable {
     return fn(">=", lhs, rhs)
   }
 
-  // MARK: - Logical operators
-
   /// Returns a logical AND expression.
   ///
   /// ```swift
@@ -616,8 +597,6 @@ public struct Column: Sendable {
   public static prefix func ! (col: Column) -> Column {
     return fn("!", col)
   }
-
-  // MARK: - Arithmetic operators
 
   /// Returns an addition expression.
   public static func + (lhs: Column, rhs: Column) -> Column {
@@ -648,8 +627,6 @@ public struct Column: Sendable {
   public static prefix func - (col: Column) -> Column {
     return fn("negative", col)
   }
-
-  // MARK: - Literal operand overloads
 
   /// Returns an equality test expression against a literal value.
   ///

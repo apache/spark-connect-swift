@@ -144,24 +144,17 @@ public actor DataFrameStatFunctions: Sendable {
       spark: await df.spark, plan: SparkConnectClient.getFreqItems(plan.root, cols, support))
   }
 
-  // MARK: - Helpers
-
-  /// Builds a single-value ``DataFrame`` from this ``DataFrame``'s plan using the given plan
-  /// builder, executes it, and returns the resulting `Double`. Throws
-  /// ``SparkConnectError/invalidType(_:)`` if the result is `NULL` or not a floating-point number.
   private func collectDouble(_ f: (Relation) -> Plan) async throws -> Double {
     let plan = await df.getPlan() as! Plan
     let result = DataFrame(spark: await df.spark, plan: f(plan.root))
     return try await result.collect().firstOrThrow().getAsDouble(0)
   }
 
-  /// Builds a new ``DataFrame`` from this ``DataFrame``'s plan using the given plan builder.
   private func transform(_ f: (Relation) -> Plan) async -> DataFrame {
     let plan = await df.getPlan() as! Plan
     return DataFrame(spark: await df.spark, plan: f(plan.root))
   }
 
-  /// Converts a `sampleBy` stratum value to an ``ExpressionLiteral``.
   private func stratumLiteral(_ value: Sendable) -> ExpressionLiteral {
     var literal = ExpressionLiteral()
     switch value {

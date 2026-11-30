@@ -25,10 +25,7 @@ import Foundation
 import GRPCCore
 import GRPCNIOTransportHTTP2
 
-/// Extension providing artifact operations on ``SparkConnectClient``.
 extension SparkConnectClient {
-  /// The chunk size used when splitting an artifact into multiple `AddArtifactsRequest` messages,
-  /// following the midpoint recommendation of 32KiB for gRPC payloads.
   static let artifactChunkSize = 32 * 1024
 
   func addArtifact(_ url: URL) async throws {
@@ -68,9 +65,6 @@ extension SparkConnectClient {
     }
   }
 
-  /// Check whether an artifact with the given name exists in the server-side session.
-  /// - Parameter name: An artifact name, e.g. `cache/abc123`.
-  /// - Returns: True if the artifact exists.
   func artifactExists(_ name: String) async throws -> Bool {
     try await withGPRC { client in
       let service = SparkConnectService.Client(wrapping: client)
@@ -87,11 +81,6 @@ extension SparkConnectClient {
     }
   }
 
-  /// Cache the given data as a `cache/` artifact in the server-side session and return its
-  /// SHA-256 hash. The upload is skipped if an artifact with the same hash already exists.
-  /// Data larger than ``artifactChunkSize`` is uploaded as a chunked artifact stream.
-  /// - Parameter data: The data to cache.
-  /// - Returns: A SHA-256 hash of the data as a lowercase hex string.
   func cacheArtifact(_ data: Data) async throws -> String {
     let hash = SHA256.hexString(data: data)
     let name = "cache/\(hash)"
@@ -160,12 +149,6 @@ extension SparkConnectClient {
     return hash
   }
 
-  /// Cache a `LocalRelation` with the given `Apache Arrow` IPC stream as a `cache/` artifact
-  /// in the server-side session.
-  /// - Parameters:
-  ///   - data: An `Apache Arrow` IPC stream.
-  ///   - schema: A DDL-formatted schema string.
-  /// - Returns: A SHA-256 hash of the serialized `LocalRelation` as a lowercase hex string.
   func cacheLocalRelation(_ data: Data, _ schema: String) async throws -> String {
     var localRelation = Spark_Connect_LocalRelation()
     localRelation.data = data

@@ -28,8 +28,6 @@ public actor DataFrameNaFunctions: Sendable {
     self.df = df
   }
 
-  // MARK: - Fill
-
   /// Returns a new ``DataFrame`` that replaces null values in boolean columns with `value`.
   /// - Parameters:
   ///   - value: The replacement value.
@@ -86,8 +84,6 @@ public actor DataFrameNaFunctions: Sendable {
     return await transform { SparkConnectClient.getNAFill($0, cols, values) }
   }
 
-  // MARK: - Drop
-
   /// Returns a new ``DataFrame`` that drops rows containing null values.
   /// - Parameters:
   ///   - how: `any` (default) drops a row if it contains any null value, `all` drops a row only
@@ -107,8 +103,6 @@ public actor DataFrameNaFunctions: Sendable {
   public func drop(minNonNulls: Int32, _ cols: [String] = []) async -> DataFrame {
     return await transform { SparkConnectClient.getNADrop($0, cols, minNonNulls) }
   }
-
-  // MARK: - Replace
 
   /// Returns a new ``DataFrame`` that replaces values in the given column using the replacement
   /// mapping. The values must be of type `Bool`, `Double`, or `String`.
@@ -135,15 +129,11 @@ public actor DataFrameNaFunctions: Sendable {
     return await transform { SparkConnectClient.getNAReplace($0, cols, replacements) }
   }
 
-  // MARK: - Helpers
-
-  /// Builds a new ``DataFrame`` from this ``DataFrame``'s plan using the given plan builder.
   private func transform(_ f: (Relation) -> Plan) async -> DataFrame {
     let plan = await df.getPlan() as! Plan
     return DataFrame(spark: await df.spark, plan: f(plan.root))
   }
 
-  /// Converts a `fill` value to an ``ExpressionLiteral`` (`bool`, `long`, `double`, `string`).
   private func fillLiteral(_ value: Sendable) -> ExpressionLiteral {
     var literal = ExpressionLiteral()
     switch value {
@@ -175,7 +165,6 @@ public actor DataFrameNaFunctions: Sendable {
     return literal
   }
 
-  /// Converts a `replace` value to an ``ExpressionLiteral`` (`bool`, `double`, `string`).
   /// Integers are represented as `double` because `replace` does not support `long`.
   private func replaceLiteral(_ value: Sendable) -> ExpressionLiteral {
     var literal = ExpressionLiteral()

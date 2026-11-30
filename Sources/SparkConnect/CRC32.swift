@@ -24,16 +24,15 @@ import Foundation
 
 public struct CRC32 {
 
-  /// Pre-computed CRC32 table
   private static let crcTable: [UInt32] = {
     var table = [UInt32](repeating: 0, count: 256)
-    let polynomial: UInt32 = 0xEDB8_8320  // IEEE 802.3 polynomial
+    let ieee8023Polynomial: UInt32 = 0xEDB8_8320
 
     for i in 0..<256 {
       var c = UInt32(i)
       for _ in 0..<8 {
         if (c & 1) == 1 {
-          c = polynomial ^ (c >> 1)
+          c = ieee8023Polynomial ^ (c >> 1)
         } else {
           c = c >> 1
         }
